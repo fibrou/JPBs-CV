@@ -40,14 +40,25 @@ recent <- appointments |>
   arrange(desc(current), desc(startYear))
 
 # Teaching history: the "COURSES TAUGHT ---" line kept for each long-term post.
+# When teaching ended before the appointment did, the line carries its own
+# years, e.g. "COURSES TAUGHT (1997 - 2020) --- ...", and those years are used.
+span_re <- "^COURSES TAUGHT\\s*\\((\\d{4})\\s*-\\s*(\\d{4}|Present)\\)"
 history <- appointments |>
   filter(grepl("^COURSES TAUGHT", detail)) |>
-  mutate(courses = detail |>
-           sub("^COURSES TAUGHT\\s*-+\\s*", "", x = _) |>
+  mutate(has_span = grepl(span_re, detail),
+         span_end = ifelse(has_span, sub(paste0(span_re, ".*"), "\\2", detail), NA),
+         current  = ifelse(has_span, span_end == "Present", current),
+         years    = ifelse(has_span,
+                           paste0(sub(paste0(span_re, ".*"), "\\1", detail), "–", span_end),
+                           years),
+         sort_end = ifelse(current, 9999L,
+                           ifelse(has_span, suppressWarnings(as.integer(span_end)), endYear)),
+         courses  = detail |>
+           sub("^COURSES TAUGHT\\s*(\\([^)]*\\))?\\s*-+\\s*", "", x = _) |>
            gsub("\\s+", " ", x = _) |>
            sub("[;,]\\s*$", "", x = _) |>
            trimws()) |>
-  arrange(desc(current), desc(startYear))
+  arrange(desc(sort_end), desc(startYear))
 
 pedagogy <- pedagogy |> arrange(desc(year))
 ```
