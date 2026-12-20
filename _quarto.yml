@@ -5,6 +5,7 @@ project:
     - index.qmd
     - research.qmd
     - papers.qmd
+    - teaching.qmd
     - cv.qmd
   resources:
     - /jpbDataDrivenCV.pdf
@@ -28,6 +29,8 @@ website:
             href: research.qmd
           - text: "Working Papers"
             href: papers.qmd
+      - text: "Teaching"
+        href: teaching.qmd
       - text: "CV"
         href: cv.qmd
     right:

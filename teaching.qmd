@@ -1,0 +1,124 @@
+---
+title: "Teaching"
+subtitle: "Courses and Pedagogy · John Paul Broussard"
+toc: true
+toc-depth: 2
+---
+
+```{r}
+#| label: teaching-setup
+#| include: false
+library(DBI)
+library(RSQLite)
+library(dplyr)
+library(here)
+
+con <- dbConnect(SQLite(), here("cv-app-test", "cv.db"))
+lt_work  <- dbReadTable(con, "lt_work")
+st_work  <- dbReadTable(con, "st_work")
+pedagogy <- dbReadTable(con, "pedagogy_presentations")
+dbDisconnect(con)
+
+esc <- htmltools::htmlEscape
+
+# Years held, e.g. "2025–Present" or "2021–2024"
+period <- function(start, end_month, end_year) {
+  end <- ifelse(end_month == "Present", "Present", as.character(end_year))
+  paste0(start, "–", end)
+}
+
+appointments <- bind_rows(lt_work, st_work) |>
+  mutate(startYear = as.integer(startYear),
+         endYear   = as.integer(endYear),
+         current   = endMonth == "Present",
+         years     = period(startYear, endMonth, endYear))
+
+# Recent course development: detail lines that name a course developed,
+# redeveloped or taught, as entered in the CV editor.
+recent <- appointments |>
+  filter(grepl("^(Developed|Redeveloped|Taught) ", detail)) |>
+  arrange(desc(current), desc(startYear))
+
+# Teaching history: the "COURSES TAUGHT ---" line kept for each long-term post.
+history <- appointments |>
+  filter(grepl("^COURSES TAUGHT", detail)) |>
+  mutate(courses = detail |>
+           sub("^COURSES TAUGHT\\s*-+\\s*", "", x = _) |>
+           gsub("\\s+", " ", x = _) |>
+           sub("[;,]\\s*$", "", x = _) |>
+           trimws()) |>
+  arrange(desc(current), desc(startYear))
+
+pedagogy <- pedagogy |> arrange(desc(year))
+```
+
+## Approach
+
+John Paul Broussard's teaching brings professional market standards into the
+classroom. As a CFA Charterholder, Certified Financial Risk Manager and
+Professional Risk Manager, and a trainer for those designation programs for
+nearly two decades, he teaches finance the way practitioners use it. He has
+taught in person, fully online and asynchronously, and in study-abroad and
+international programs across Europe. His recent course development centers
+on artificial intelligence and large language models in finance and business.
+
+## Recent Course Development
+
+```{r}
+#| label: teaching-recent
+#| output: asis
+
+for (inst in unique(recent$institution)) {
+  rows <- filter(recent, institution == inst)
+  first <- rows[1, ]
+  cat('<div class="employment-entry current-position">\n')
+  cat('<div class="position-header">\n')
+  cat(sprintf('<div class="position-title">%s</div>\n', esc(inst)))
+  cat(sprintf('<div class="period">%s</div>\n', esc(first$years)))
+  cat('</div>\n')
+  cat(sprintf('<div class="institution-location">%s</div>\n', esc(first$where)))
+  cat('<ul class="courses" style="margin-bottom:0;">\n')
+  for (d in rows$detail) cat(sprintf('<li>%s</li>\n', esc(d)))
+  cat('</ul>\n</div>\n\n')
+}
+```
+
+## Courses Taught
+
+```{r}
+#| label: teaching-history
+#| output: asis
+
+for (i in seq_len(nrow(history))) {
+  h <- history[i, ]
+  cls <- if (h$current) "employment-entry current-position" else "employment-entry"
+  cat(sprintf('<div class="%s">\n', cls))
+  cat('<div class="position-header">\n')
+  cat(sprintf('<div class="position-title">%s</div>\n', esc(h$institution)))
+  cat(sprintf('<div class="period">%s</div>\n', esc(h$years)))
+  cat('</div>\n')
+  cat(sprintf('<div class="institution-location">%s</div>\n', esc(h$where)))
+  cat(sprintf('<div class="courses">%s</div>\n', esc(h$courses)))
+  cat('</div>\n\n')
+}
+```
+
+## Pedagogical Presentations
+
+```{r}
+#| label: teaching-pedagogy
+#| output: asis
+
+for (i in seq_len(nrow(pedagogy))) {
+  p <- pedagogy[i, ]
+  cat('<div class="honor-item">\n')
+  cat(sprintf('<div class="honor-year">%s</div>\n', p$year))
+  cat('<div class="honor-content">\n')
+  cat(sprintf('<div class="honor-title">%s</div>\n', esc(p$title)))
+  cat(sprintf('<div class="honor-org">%s</div>\n', esc(p$detail)))
+  cat('</div>\n</div>\n\n')
+}
+```
+
+The full teaching record, including dissertation committees and student
+supervision, is in the [CV](jpbDataDrivenCV.pdf).
