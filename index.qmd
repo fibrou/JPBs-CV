@@ -89,6 +89,7 @@ online, and international delivery formats.
 **Associate Professor of Finance** · SUNY Empire State University · Saratoga Springs, NY  
 **Professor Emeritus of Finance** · Rutgers University, School of Business · Camden, NJ  
 **Visiting Professor** · Estonian Business School · Tallinn, Estonia  
+**Visiting Professor** · Oulu Business School, University of Oulu · Oulu, Finland  
 **International Lecturer** · ZHAW Banking, Finance & Real Estate · Winterthur, Switzerland
 
 ---
@@ -221,7 +222,7 @@ institutions <- data.frame(
     "University of Oklahoma (2021–2024)",
     "Hanken School of Economics (2016–2020)",
     "University of Vaasa (collaborations)",
-    "University of Oulu (collaborations)",
+    "University of Oulu (visiting 2026–Present)",
     "Turku School of Economics (visiting 2013)",
     "LUT University (visiting 2007)",
     "Middlesex University (2015–2016)",
