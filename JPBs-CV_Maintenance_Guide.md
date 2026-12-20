@@ -4,76 +4,89 @@
 - Project folder: `~/jpbs-filing-cabinet/00-personal/vita/JPBs-CV`
 - Data: `cv-app-test/cv.db`, a SQLite database that holds every entry on the CV
 
-## How it fits together
+## How changes are made
 
-Everything on the CV lives in one database, `cv.db`. You change the content
-through the Shiny editor, never by editing HTML or the PDF. Both outputs are
-built from that database: the PDF CV (`jpbDataDrivenCV.Rmd` produces
-`jpbDataDrivenCV.pdf`) and the four website pages (`index.qmd`,
-`research.qmd`, `papers.qmd`, `cv.qmd`). Because both read the same data,
-the PDF and the website always agree.
+All maintenance goes through Claude, working in this project folder. Don't
+edit the database, the Shiny editors, the page files or the PDF by hand.
 
-Publishing is one command, `./publish.sh`. It rebuilds the PDF and the site,
-saves your changes to GitHub, and puts the new site live.
+The reason is that one change usually touches several places at once. A new
+appointment, for example, has to reach the PDF CV, the CV page, the About
+page's list of current appointments and the Teaching page, and the
+institution's name has to be spelled the same way in every table. Claude
+makes the change in the database, rebuilds the PDF and the site on this
+machine, checks both, and only then publishes. Doing it by hand skips those
+checks, and that is how inconsistencies such as "SUNY - Empire" next to
+"SUNY Empire State University" crept in.
 
-## The routine
+The Shiny editors (`app.R`, `publications_editor.R`) are still in the folder
+and still work, but they are no longer the normal route.
 
-1. Edit the content (see below for which tool to use).
-2. In a terminal, from the project folder:
+## How to ask for a change
 
-   ```bash
-   ./publish.sh "Short note on what changed"
-   ```
+1. Open Claude Code in the project folder. In Orca, that is the **main**
+   workspace for JPBs-CV.
+2. Say what you want in plain words, with the facts that belong on the CV.
+   For example:
+   - "Add a visiting professorship at X, Oulu, Finland, from July 2026 to
+     present. I developed and taught AI for Business at MA level, Fall 2026."
+   - "Add my new paper in the Journal of Y, 2027, with co-authors A and B."
+   - "My Rutgers teaching ended in 2020."
+   - "Update the Google Scholar numbers: 1,234 citations, h-index 15,
+     i10-index 20."
+3. Claude makes the change, rebuilds everything, checks the PDF and the
+   site, publishes, and tells you what changed and the commit it was saved
+   under. GitHub Pages takes a minute or two to show it; hard-refresh with
+   Ctrl+Shift+R.
 
-3. Give GitHub a minute or two, then reload the site.
+If you want to see a change before it goes live, say "preview first". Claude
+then builds it locally and shows you screenshots before publishing.
 
-To check the result before anything goes live, run `./publish.sh --local`
-and then `quarto preview`. That rebuilds everything on your machine without
-committing or pushing.
+Claude can't invent facts. Titles, dates, course levels and terms, co-authors
+and Scholar figures have to come from you or from your files. When something
+is unclear, Claude asks or looks in your filing cabinet before writing it.
 
-## Editing the CV content
+## What is on the site
 
-Start the editor from R (in RStudio's Console, or with `R` in a terminal
-from the project folder):
+| Page | What it shows | Where the content comes from |
+|------------|----------------------------------|----------------------------------|
+| About | Biography, current appointments, credentials, metrics, map | Mostly written in `index.qmd`; metrics from the database and `scholar_metrics.yml` |
+| Research | Publications and activity; working papers | The database |
+| Teaching | Approach, recent course development, courses taught, pedagogical presentations | The database, except the Approach paragraph |
+| CV | The PDF CV, plus summaries of positions, education, publications | The database |
 
-```r
-shiny::runApp("app.R")
-```
+The PDF CV (`jpbDataDrivenCV.pdf`) is built from the same database, so the
+PDF and the site always agree.
 
-It has one tab per CV section. Its Render button builds the PDF on the spot
-if you want to look at it straight away, but `./publish.sh` builds it again
-anyway, so you can skip that.
+## The Teaching page
 
-For publication details (DOI, journal, volume, issue, pages, citation
-count) use the separate editor:
+Most of the Teaching page is built from the database, so adding to the CV
+adds to the page as well. Its sections work like this:
 
-```r
-shiny::runApp("publications_editor.R")
-```
+- **Approach** is a fixed paragraph written in `teaching.qmd`. Ask Claude to
+  change the wording.
+- **Recent Course Development** lists every appointment line that begins
+  with "Developed", "Redeveloped" or "Taught", for example "Developed and
+  taught AI for Business, MA level (Fall 2026; offered again in 2027)".
+  Current appointments come first.
+- **Courses Taught** lists the `COURSES TAUGHT ---` line kept for each
+  long-term appointment. When teaching ended before the appointment did, the
+  line carries its own years, as in `COURSES TAUGHT (1997 - 2020) --- ...`,
+  and the page shows those years instead of the appointment's.
+- **Pedagogical Presentations** lists the teaching talks in the order they
+  are stored, newest first, so new ones go at the top.
 
-New publications and working papers can be added in the main editor. Small
-fixes such as rewriting one abstract can also be made directly:
+## Things that need your input
 
-```r
-library(DBI); library(RSQLite); library(here)
-con <- dbConnect(SQLite(), here("cv-app-test", "cv.db"))
-dbExecute(con, "UPDATE papers_in_progress SET abstract = 'New text'
-                WHERE articleTitle LIKE '%a word from the title%'")
-dbDisconnect(con)
-```
+**Google Scholar numbers.** Scholar has no public API, so total citations,
+h-index and i10-index can't be fetched. Read them off your Scholar profile
+and give them to Claude; they go in `scholar_metrics.yml`.
 
-## Citation counts
-
-CrossRef citation counts are stored in the database and refreshed by a
-script. Running `./publish.sh --citations` refreshes them and then publishes.
-Doing this a few times a year is enough.
-
-Google Scholar numbers (total citations, h-index, i10-index) cannot be
-fetched automatically because Scholar has no public API. They live in one
-small file, `scholar_metrics.yml`. Copy the current figures from your Scholar
-profile into it and publish; the About and Research pages both read it.
+**CrossRef citation counts.** These are fetched automatically. Ask Claude to
+refresh them a few times a year.
 
 ## When something goes wrong
+
+These are mostly for Claude, but they are worth knowing.
 
 **The PDF fails to build with a missing `.sty` file.** A LaTeX package is
 missing. The template needs `sourcesans`, which this laptop's 2023 TeX Live
@@ -83,8 +96,7 @@ which fetches missing packages on its own.
 
 **Git says `index.lock` exists.** Nextcloud syncs this folder, including
 git's internal files, and once kept bringing back an old lock file.
-`publish.sh` clears a stale lock automatically. By hand:
-`rm .git/index.lock`, but only when no git command is running.
+`publish.sh` clears a stale lock automatically.
 
 **Files you deleted or moved come back.** In November 2026 the Nextcloud
 server had a stale permission record for this folder that refused every
@@ -92,36 +104,36 @@ removal. A server rescan of `00-personal/vita` fixed it. If it happens again,
 the same rescan should fix it (`occ files:scan --path=fibrou/files/<folder>`
 on the server).
 
-Old CV material is kept in `../../vita-archive/`, outside this folder.
-
-**Two machines.** The laptop and the desktop both sync this folder. Commit
-and publish from one machine at a time, and let Nextcloud finish syncing
-before switching.
+**Two machines.** The laptop and the desktop both sync this folder. Make
+changes from one machine at a time, and let Nextcloud finish syncing before
+switching.
 
 **The site looks unchanged after publishing.** GitHub Pages can take a few
 minutes. Hard-refresh the page (Ctrl+Shift+R).
+
+Old CV material is kept in `../../vita-archive/`, outside this folder.
 
 ## Files
 
 | File | What it is |
 |------|-----------|
 | `cv-app-test/cv.db` | The database. Everything comes from here. |
-| `app.R` | The Shiny CV editor |
-| `publications_editor.R` | Editor for DOIs and publication details |
-| `fetch_citations.R` | Refreshes CrossRef citation counts |
-| `scholar_metrics.yml` | Google Scholar numbers, updated by hand |
+| `CLAUDE.md` | Instructions Claude reads at the start of every session here |
 | `publish.sh` | Rebuilds the PDF and site and publishes them |
+| `index.qmd`, `research.qmd`, `papers.qmd`, `teaching.qmd`, `cv.qmd` | The five website pages |
+| `_quarto.yml`, `custom-cv.scss` | Site menu, colours and fonts |
 | `jpbDataDrivenCV.Rmd` | The PDF CV's layout (vitae, awesome-cv style) |
 | `awesome-cv.cls`, `fonts/` | LaTeX template and fonts for the PDF |
 | `cv-app-test/scripts/data_from_db.R` | Loads the database for the PDF |
-| `index.qmd`, `research.qmd`, `papers.qmd`, `cv.qmd` | The four website pages |
-| `_quarto.yml`, `custom-cv.scss` | Site navigation, colours and fonts |
+| `scholar_metrics.yml` | Google Scholar numbers |
+| `fetch_citations.R` | Refreshes CrossRef citation counts |
+| `app.R`, `publications_editor.R` | The old Shiny editors, kept but not used |
 | `_site/` | The built website. Generated; never edit it. |
 
 The built site is published to the `gh-pages` branch of the GitHub
-repository, which is what GitHub Pages serves. The `main` branch holds only
-the source, the database and the PDF. Git history keeps every earlier
-version of the database, so committing through `publish.sh` doubles as a
-backup.
+repository, which is what GitHub Pages serves. The `main` branch holds the
+source, the database and the PDF. Git history keeps every earlier version of
+the database, so each publish doubles as a backup, and any change can be
+undone.
 
-*Last updated: November 2026*
+*Last updated: December 2026*
